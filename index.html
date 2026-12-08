@@ -302,7 +302,6 @@
       background: var(--gold-dim);
       color: var(--gold);
     }
-    .meal-chip.span-full { grid-column: span 2; }
     .meal-chip-left {
       display: flex;
       align-items: center;
@@ -377,18 +376,6 @@
       color: var(--muted);
       margin-top: -1px;
     }
-
-    .custom-meal-box {
-      display: none;
-      margin-top: 9px;
-      background: #151515;
-      border: 1px dashed var(--gold);
-      border-radius: 10px;
-      padding: 10px;
-      flex-direction: column;
-      gap: 7px;
-    }
-    .custom-meal-box.show { display: flex; }
 
     /* ÖĞLEDEN SONRA LAB / DERS TOGGLE */
     .toggle-bar {
@@ -612,12 +599,6 @@
     <div class="q-sub">Yediğin yemeği seç ve altta açılan fiyat barını kaydırarak kaç TL ödediğini belirt:</div>
 
     <div class="meal-grid" id="mealGrid"></div>
-
-    <!-- Diğer / Evden Seçilirse Açılan İsim Girişi -->
-    <div class="custom-meal-box" id="customMealBox">
-      <div style="font-size:0.74rem; font-weight:800; color:var(--gold);">✏️ Listede Olmayan Yemek (İsteğe Bağlı):</div>
-      <input type="text" class="text-inp" id="inpCustomMeal" placeholder="Örn: Evden getirdim, Hamburger, Salata..." oninput="syncCustomMeal()">
-    </div>
 
     <!-- SÜRGÜLÜ FİYAT BARI -->
     <div class="price-slider-panel" id="priceSliderPanel">
@@ -976,7 +957,7 @@
   }
 
   function renderMealGrid() {
-    const mealsHtml = allMeals16.map(m => `
+    document.getElementById("mealGrid").innerHTML = allMeals16.map(m => `
       <div class="meal-chip" id="mBtn_${m.id}" onclick="selectMeal('${m.id}')">
         <div class="meal-chip-left">
           <img class="tiny-thumb" src="${m.img}" alt="${m.short}" referrerpolicy="no-referrer"
@@ -986,18 +967,6 @@
         <span class="meal-check-dot" id="mDot_${m.id}">○</span>
       </div>
     `).join("");
-
-    const otherHtml = `
-      <div class="meal-chip span-full" id="mBtn_diger" onclick="selectMeal('diger')">
-        <div class="meal-chip-left">
-          <div class="tiny-thumb" style="display:flex; align-items:center; justify-content:center; font-size:1.15rem;">✏️</div>
-          <span class="meal-chip-name">Diğer / Evden Getirdim</span>
-        </div>
-        <span class="meal-check-dot" id="mDot_diger">○</span>
-      </div>
-    `;
-
-    document.getElementById("mealGrid").innerHTML = mealsHtml + otherHtml;
   }
 
   function renderReasonGrid() {
@@ -1059,20 +1028,16 @@
     if (lastRaw) {
       try {
         const lm = JSON.parse(lastRaw);
-        document.getElementById("repeatBanner").style.display = "flex";
-        document.getElementById("repText").textContent = `${lm.meal_short || lm.meal_name} (${lm.final_price_tl} TL)`;
         const mObj = allMeals16.find(x => x.id === lm.meal_id);
-        const thumb = document.getElementById("repThumb");
-        const emo = document.getElementById("repEmoji");
         if (mObj) {
+          document.getElementById("repeatBanner").style.display = "flex";
+          document.getElementById("repText").textContent = `${mObj.short} (${lm.final_price_tl} TL)`;
+          const thumb = document.getElementById("repThumb");
+          const emo = document.getElementById("repEmoji");
           thumb.src = mObj.img;
           thumb.onerror = () => handleImgError(thumb, mObj.backupImg, mObj.emoji);
           thumb.style.display = "block";
           emo.style.display = "none";
-        } else {
-          thumb.style.display = "none";
-          emo.style.display = "inline";
-          emo.textContent = lm.emoji || "🍽️";
         }
       } catch (e) {}
     }
@@ -1107,13 +1072,8 @@
     if (!lastRaw) return;
     try {
       const lm = JSON.parse(lastRaw);
-      if (lm.meal_id) {
+      if (lm.meal_id && allMeals16.some(x => x.id === lm.meal_id)) {
         selectMeal(lm.meal_id);
-        if (lm.meal_id === "diger" && lm.meal_name) {
-          document.getElementById("inpCustomMeal").value = lm.meal_name;
-          formState.meal_name = lm.meal_name;
-          formState.meal_short = lm.meal_name;
-        }
         if (lm.final_price_tl !== undefined && lm.final_price_tl !== null) {
           const slider = document.getElementById("sliderPaidPrice");
           slider.value = lm.final_price_tl;
@@ -1162,9 +1122,8 @@
 
   // Soru 2: Ne Yedin + Sürgülü Fiyat Barı
   window.selectMeal = function(mId) {
-    const isOther = mId === "diger";
-    const m = isOther ? null : allMeals16.find(x => x.id === mId);
-    if (!isOther && !m) return;
+    const m = allMeals16.find(x => x.id === mId);
+    if (!m) return;
 
     document.querySelectorAll("#mealGrid .meal-chip").forEach(el => el.classList.remove("selected"));
     document.querySelectorAll("#mealGrid .meal-check-dot").forEach(dot => { dot.textContent = "○"; });
@@ -1175,51 +1134,24 @@
     if (activeDot) activeDot.textContent = "●";
 
     const slider = document.getElementById("sliderPaidPrice");
-    const customBox = document.getElementById("customMealBox");
     const pricePanel = document.getElementById("priceSliderPanel");
 
-    if (isOther) {
-      customBox.classList.add("show");
-      slider.min = "0";
-      document.getElementById("lblSliderMin").textContent = "0 TL";
-      const customTxt = document.getElementById("inpCustomMeal").value.trim() || "Diğer / Evden";
-      formState.meal_id = "diger";
-      formState.meal_name = customTxt;
-      formState.meal_short = customTxt;
-      const defaultOtherPrice = 150;
-      slider.value = defaultOtherPrice;
-      formState.final_price_tl = defaultOtherPrice;
-      document.getElementById("lblSelectedMealPrice").textContent = `💰 ${customTxt} için kaç TL ödedin?`;
-      updateBudgetTierUI(defaultOtherPrice);
-    } else {
-      customBox.classList.remove("show");
-      slider.min = "40";
-      document.getElementById("lblSliderMin").textContent = "40 TL";
-      formState.meal_id = m.id;
-      formState.meal_name = m.name;
-      formState.meal_short = m.short;
-      slider.value = m.price;
-      formState.final_price_tl = m.price;
-      document.getElementById("lblSelectedMealPrice").textContent = `💰 ${m.emoji} ${m.short} için kaç TL ödedin?`;
-      updateBudgetTierUI(m.price);
-    }
+    formState.meal_id = m.id;
+    formState.meal_name = m.name;
+    formState.meal_short = m.short;
+    slider.value = m.price;
+    formState.final_price_tl = m.price;
+    document.getElementById("lblSelectedMealPrice").textContent = `💰 ${m.emoji} ${m.short} için kaç TL ödedin?`;
+    updateBudgetTierUI(m.price);
 
     pricePanel.classList.add("show");
     markCardStatus("cardQ2", "stQ2", true);
     refreshSubmitState();
   };
 
-  window.syncCustomMeal = function() {
-    if (formState.meal_id !== "diger") return;
-    const txt = document.getElementById("inpCustomMeal").value.trim() || "Diğer / Evden";
-    formState.meal_name = txt;
-    formState.meal_short = txt;
-    document.getElementById("lblSelectedMealPrice").textContent = `💰 ${txt} için kaç TL ödedin?`;
-  };
-
   window.onPriceSliderChange = function(rawVal) {
     const val = parseInt(rawVal, 10);
-    formState.final_price_tl = isNaN(val) ? 0 : val;
+    formState.final_price_tl = isNaN(val) ? 40 : val;
     updateBudgetTierUI(formState.final_price_tl);
   };
 
