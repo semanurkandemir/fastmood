@@ -698,15 +698,10 @@
           <span>Farklı Yer + Ortak Masa</span>
           <span class="sub">Ayrı alıp birlikte yedik</span>
         </div>
-        <div class="opt-btn" onclick="selectGroupRule('TIME_BUDGET_INTERSECT', this)">
+        <div class="opt-btn span-full" onclick="selectGroupRule('TIME_BUDGET_INTERSECT', this)">
           <span class="emo">⏱️</span>
           <span>Süre & Bütçeye Uyan Yer</span>
           <span class="sub">Vakit ve paraya göre ortak yer</span>
-        </div>
-        <div class="opt-btn" onclick="selectGroupRule('GROUP_CONFORMITY', this)">
-          <span class="emo">🤝</span>
-          <span>Çoğunluğa / Gruba Uydum</span>
-          <span class="sub">Arkadaşlarımın seçimine katıldım</span>
         </div>
       </div>
     </div>
@@ -922,8 +917,7 @@
     PURE_INDIVIDUAL: 0.25,
     CLUSTER_COMMON_TABLE: 0.65,
     TIME_BUDGET_INTERSECT: 0.70,
-    MENU_DIVERSITY: 0.80,
-    GROUP_CONFORMITY: 0.95
+    MENU_DIVERSITY: 0.80
   };
 
   window.handleImgError = function(imgEl, backupUrl, emoji) {
@@ -967,7 +961,7 @@
     budget_tier: null,       // TIGHT (<=200), NORMAL (<=300), FLEXIBLE (>300)
     break_min: null,         // Soru 3: 30, 45, 60, 85 dk
     group_size: null,
-    group_rule: null,        // PURE_INDIVIDUAL, MENU_DIVERSITY, CLUSTER_COMMON_TABLE, TIME_BUDGET_INTERSECT, GROUP_CONFORMITY
+    group_rule: null,        // PURE_INDIVIDUAL, MENU_DIVERSITY, CLUSTER_COMMON_TABLE, TIME_BUDGET_INTERSECT
     primary_reason: null,    // speed_near, low_price, max_taste, comfy_seat, try_new
     y_rating: null           // 1, 3, 5
   };
@@ -1376,7 +1370,6 @@
     const isRepeatYesterday = prevMeals.length > 0 && prevMeals[prevMeals.length - 1] === formState.meal_id ? 1 : 0;
     const tryNewRatio = allReasonsSeq.filter(r => r === "try_new").length / totalDays;
     const isTimeBudgetRule = formState.group_rule === "TIME_BUDGET_INTERSECT";
-    const isGroupConformity = formState.group_rule === "GROUP_CONFORMITY";
 
     const mObj = allMeals16.find(x => x.id === formState.meal_id);
     const estimatedMealTimeMin = mObj ? (mObj.walk + mObj.queue) : 10;
@@ -1441,8 +1434,7 @@
     const V6_Yenilik_ve_Esneklik = +clamp(
       0.60 * entropyNorm +
       0.20 * tryNewRatio +
-      (formState.primary_reason === "try_new" ? 0.15 : 0) +
-      (isGroupConformity ? 0.10 : 0),
+      (formState.primary_reason === "try_new" ? 0.15 : 0),
       0, 1
     ).toFixed(2);
 
@@ -1452,7 +1444,6 @@
     return {
       isRepeatYesterday,
       estimatedMealTimeMin,
-      socialConformityFlag: isGroupConformity ? 1 : 0,
       omegaWeight,
       vectors: {
         V1_Fiyat_Hassasiyeti,
@@ -1522,7 +1513,7 @@
 
     const history = getStoredHistory();
     const dayNumber = history.length + 1;
-    const { isRepeatYesterday, estimatedMealTimeMin, socialConformityFlag, omegaWeight, vectors } = computeAlignedVectors(history);
+    const { isRepeatYesterday, estimatedMealTimeMin, omegaWeight, vectors } = computeAlignedVectors(history);
 
     const payload = {
       meta: {
@@ -1550,7 +1541,6 @@
         D21_Tahmini_Yemek_Sure_Dk: estimatedMealTimeMin,
         group_size: formState.group_size,
         D11_Grup_Kurali: formState.group_rule,
-        social_conformity_flag: socialConformityFlag,
         D19_Birincil_Neden: formState.primary_reason,
         is_repeat_yesterday: isRepeatYesterday,
         y_rating: formState.y_rating,
